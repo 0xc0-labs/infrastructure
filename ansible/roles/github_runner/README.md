@@ -146,6 +146,25 @@ So each release gets an issue, until Renovate bumps it:
    version goes with the last instance running it. The same merge rebuilds the
    `debian-13-runner` template, which bakes the install.
 
+## What a job finds on a runner
+
+Beyond the runner itself, from `install`:
+
+- `curl`, `jq`, `openssl`, `git`, `tar`, `unzip` and `ca-certificates`: what the
+  just-in-time step and the jobs need.
+- `gcc`, `libc6-dev` and `make`: what a language's own compiler needs from the
+  system to link a native program. `rustc` on `x86_64-unknown-linux-gnu` calls
+  `cc` as its linker driver and needs the C library's start files and headers
+  (`crt1.o`, `libc.so`), which `libc6-dev` ships; without them every `cargo
+  build` ends in "linker `cc` not found". Some crates' build scripts call
+  `make`. The compiler itself, Rust included, comes from the repo's
+  `mise.toml`, not from here. No C++ compiler, CMake, clang or OpenSSL headers:
+  added when a job needs one, with its reason.
+- `uidmap`, `slirp4netns` and `nftables`: for BuildKit (Rootless, below).
+
+An image build does not use any of it: it runs in BuildKit, in the image its
+Dockerfile names.
+
 ## Building an image
 
 `buildctl` is on the `PATH`, and `$BUILDKIT_HOST` points it at the instance's
