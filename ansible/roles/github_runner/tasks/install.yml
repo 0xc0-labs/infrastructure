@@ -7,6 +7,12 @@
     update_cache: true
     cache_valid_time: 3600
 
+# Why: README.md, What a job finds on a runner.
+- name: Install what a job needs to link a native build
+  ansible.builtin.apt:
+    name: [gcc, libc6-dev, make]
+    state: present
+
 - name: Download runner {{ github_runner_version }}
   ansible.builtin.get_url:
     url: "https://github.com/actions/runner/releases/download/v{{ github_runner_version }}/actions-runner-linux-x64-{{ github_runner_version }}.tar.gz"
