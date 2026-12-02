@@ -11,9 +11,16 @@ rke2_agent_version: "{{ rke2_server_version }}"
 rke2_agent_selinux_version: "{{ rke2_server_selinux_version }}"
 
 # What a host sets on its Kubernetes node, in the inventory, per host: the
-# pool it belongs to (0xc0.cc/pool) and the taints that keep others off it.
+# pool it belongs to (0xc0.cc/pool), the Proxmox node its VM runs on
+# (0xc0.cc/hypervisor) and the taints that keep others off it.
 # Whether a node carries Longhorn's data disks is a host's too.
 rke2_node_labels: {}
+# The VM's `node` in terraform.tfvars, which decides: read from there, so the
+# label cannot disagree with where the VM is. A host missing from it fails.
+rke2_node_hypervisor: >-
+  {{ lookup('ansible.builtin.file', inventory_dir ~ '/../../environments/prod/terraform.tfvars')
+  | regex_search('"' ~ inventory_hostname ~ '"\s*=\s*\{[^}]*?\bnode\s*=\s*"([^"]+)"', '\1')
+  | first | mandatory }}
 rke2_node_taints: []
 rke2_node_longhorn: true
 
