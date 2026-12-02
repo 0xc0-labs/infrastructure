@@ -502,7 +502,16 @@ node (0xc0-labs/workspace#288):
 | `apps` | `vm-rke2-04`, `-05` | `pve-2` | `0xc0.cc/pool=apps:NoSchedule` |
 | `sandbox` | `vm-rke2-06` | `pve-1` | `0xc0.cc/pool=sandbox:NoSchedule` |
 
-The inventory declares them per host (`rke2_node_labels`, `rke2_node_taints`).
+Every node carries a second label, `0xc0.cc/hypervisor`, the Proxmox node its
+VM runs on (`pve-1`, `pve-2`; 0xc0-labs/workspace#327). The home dashboard
+groups the nodes by it, read through kube-state-metrics, as it groups them by
+pool. It is not `topology.kubernetes.io/zone` on purpose: the scheduler and
+Longhorn read that one, and this label changes nothing but what a dashboard
+draws. The inventory does not repeat it: `rke2_node_hypervisor`
+(`group_vars/platform.yml`) reads the VM's `node` from `terraform.tfvars`, so
+the two cannot disagree, and a host missing from there fails the run.
+
+The inventory declares the rest per host (`rke2_node_labels`, `rke2_node_taints`).
 The `rke2_server` and `rke2_agent` roles write them into a drop-in of RKE2's
 config, `/etc/rancher/rke2/config.yaml.d/10-node-pool.yaml`, which RKE2 reads
 when a node registers: a new node is born with its pool and its taint. A drop-in
