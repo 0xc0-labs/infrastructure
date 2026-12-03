@@ -1,0 +1,68 @@
+# Why: README.md, Disk.
+# Growing disk_size_gb grows Proxmox's disk alone, with no restart: these tasks
+# carry the new size up through the root partition, the last one on the disk,
+# and its ext4 filesystem, online. A second run changes nothing.
+
+- name: Install growpart
+  ansible.builtin.apt:
+    name: cloud-guest-utils
+    state: present
+
+- name: Find the root filesystem's partition
+  ansible.builtin.set_fact:
+    github_runner_root: "{{ ansible_facts.mounts | selectattr('mount', 'equalto', '/') | first }}"
+
+- name: Split the partition into its disk and number
+  ansible.builtin.set_fact:
+    github_runner_root_parts: "{{ github_runner_root.device | regex_search('^(/dev/[a-z]+)([0-9]+)$', '\\1', '\\2') }}"
+
+- name: Refuse a root that is not a plain ext4 partition
+  ansible.builtin.assert:
+    that:
+      - github_runner_root_parts is iterable and github_runner_root_parts | length == 2
+      - github_runner_root.fstype == 'ext4'
+    fail_msg: "The root filesystem is {{ github_runner_root.fstype }} on {{ github_runner_root.device }}, not ext4 on a /dev/sdXN partition."
+    quiet: true
+
+# Exit 0 prints CHANGE and 1 prints NOCHANGE: anything else is an error.
+- name: Ask growpart whether the root partition can grow
+  ansible.builtin.command:
+    cmd: "growpart --dry-run {{ github_runner_root_parts[0] }} {{ github_runner_root_parts[1] }}"
+  register: github_runner_growpart_dry
+  changed_when: false
+  failed_when: github_runner_growpart_dry.rc not in [0, 1]
+  check_mode: false
+
+- name: Grow the root partition to the end of the disk
+  ansible.builtin.command:
+    cmd: "growpart {{ github_runner_root_parts[0] }} {{ github_runner_root_parts[1] }}"
+  changed_when: true
+  when: github_runner_growpart_dry.rc == 0
+
+- name: Read the root partition's size
+  ansible.builtin.command:
+    cmd: "blockdev --getsize64 {{ github_runner_root.device }}"
+  register: github_runner_root_size
+  changed_when: false
+  check_mode: false
+
+- name: Read the root filesystem's size
+  ansible.builtin.command:
+    cmd: "dumpe2fs -h {{ github_runner_root.device }}"
+  register: github_runner_root_fs
+  changed_when: false
+  check_mode: false
+
+# resize2fs on a full-size filesystem does nothing but would still report a
+# change, so it runs only when the partition is larger by the threshold.
+- name: Grow the root filesystem to the whole partition
+  ansible.builtin.command:
+    cmd: "resize2fs {{ github_runner_root.device }}"
+  vars:
+    github_runner_root_fs_blocks: "{{ github_runner_root_fs.stdout | regex_search('Block count: +([0-9]+)', '\\1') | first }}"
+    github_runner_root_fs_block_size: "{{ github_runner_root_fs.stdout | regex_search('Block size: +([0-9]+)', '\\1') | first }}"
+  changed_when: true
+  when: >-
+    (github_runner_root_size.stdout | trim | int)
+    - (github_runner_root_fs_blocks | int) * (github_runner_root_fs_block_size | int)
+    > github_runner_grow_threshold_bytes

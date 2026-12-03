@@ -83,10 +83,55 @@ play runs it) keep a job's peak from killing it:
   `vm.swappiness = 10`: the Next.js build peaks at about 2.5 GB (payload#93)
   beside the system and BuildKit, and swap turns a peak that runs over into
   slowness instead of a hung VM (#235). Two builds peak at about 5 GB, inside
-  the 12 GB, and the 32 GB disk has the room.
+  the 12 GB of RAM. The swapfile takes 4 GB of the disk (Disk, below).
 
 To check it, after the run: `swapon --show` lists `/swapfile` at 4G, and
 `sysctl vm.overcommit_memory vm.swappiness` prints 1 and 10.
+
+## Disk
+
+The CI VMs have an 80 GB disk (`disk_size_gb`, `environments/prod`), 32 GB
+until infrastructure#356: on 2026-12-03 two Rust checks ran at once on
+`vm-ci-02` and both died in their `test` step with «No space left on device»,
+without a log. The sentence that sized the old disk counted two image builds
+and no Rust check, whose restored cache and `target/` are several GB each.
+
+The worst case the labels allow is four jobs at once on one VM, of the
+heaviest kind that can coincide: four Rust checks, each about 10 GB
+(toolchain, restored cache, `target/`; to be replaced by the measure in
+infrastructure#356's pull request). Four of them hold about 40 GB; the system
+and tools take about 4 GB, and the swapfile 4 GB. 80 GB leaves the rest as
+headroom, and the disk is thin-provisioned on `pve-2`'s `local`, so Proxmox
+only spends what the VM writes. A build is lighter: BuildKit's state peaks at
+about 5 GB (Memory), so no mix of jobs is heavier than four Rust checks.
+
+What a job leaves behind is emptied before and after it: the state directory,
+which holds `_work`, `_diag` and the tool cache, and the home, which holds the
+restored caches (`github-runner-reset`); BuildKit's state, removed whole;
+`/tmp` and `/var/tmp`, the unit's own; and the runner versions no instance
+uses (`github-runner-prune`). Only the system's own files (apt's cache, the
+journal) outlive a job, and neither grows with the jobs.
+
+A bigger `disk_size_gb` grows Proxmox's disk with no restart. The role then
+grows the root partition and its ext4 filesystem inside the VM (`disk.yml`):
+`growpart` and `resize2fs`, online, only when the partition is larger than the
+filesystem by `github_runner_grow_threshold_bytes`, so a second run changes
+nothing. The disk never shrinks, and no VM is recreated.
+
+A disk that is filling is seen before a job hits it: the CI VMs send no node
+metrics to Grafana (Prometheus scrapes `platform`'s nodes alone, and no zone
+reaches `ci` over 9100), so the check is the unit's. Before every start,
+`github-runner-space` refuses to start the runner while `/` has less than
+`github_runner_min_free_gb` (10) GiB free, and says so in the unit's log:
+
+```
+journalctl -u 'github-runner@*' | grep 'GiB free'
+```
+
+The unit then retries every ten seconds, so a full VM takes no job, and the
+other VM's runners do, until the space is back. The check reads the whole VM,
+so it also guards the instances the other jobs run on. To check it, after the
+run: `df -h /` shows 80G, and `lsblk` shows the partition at the disk's size.
 
 ## Private names
 

@@ -64,6 +64,14 @@ argument_specs:
         type: int
         default: 2
         description: Runners on this VM, each taking one job at a time.
+      github_runner_min_free_gb:
+        type: int
+        default: 10
+        description: Free space on /, in GiB, under which a runner does not start (README.md, Disk).
+      github_runner_grow_threshold_bytes:
+        type: int
+        default: 1073741824
+        description: How much larger than its filesystem the root partition must be before the filesystem is grown.
       github_runner_swap_size_mb:
         type: int
         default: 4096

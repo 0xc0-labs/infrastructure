@@ -79,7 +79,7 @@
     owner: root
     group: root
     mode: "0700"
-  loop: [github-runner-busy, github-runner-prune, github-runner-reset, github-runner-restart-idle]
+  loop: [github-runner-busy, github-runner-prune, github-runner-reset, github-runner-restart-idle, github-runner-space]
 
 # The one helper the instance's user runs: it starts the listener.
 - name: Install the listener's start

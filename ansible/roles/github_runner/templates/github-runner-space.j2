@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+# Refuses to start runner instance $1 while the root filesystem has less than
+# {{ github_runner_min_free_gb }} GiB free: a job that starts on a full disk dies without a log
+# (infrastructure#356). Runs as root after the instance's own state is
+# emptied, so what it measures is what the other instances and the system hold.
+# systemd starts the unit again every ten seconds, and the runner takes a job
+# as soon as the space is back.
+set -euo pipefail
+instance="$1"
+floor_kb=$(( {{ github_runner_min_free_gb }} * 1024 * 1024 ))
+free_kb=$(df --output=avail -k / | tail -n 1 | tr -d ' ')
+if [ "$free_kb" -lt "$floor_kb" ]; then
+  echo "github-runner@$instance: not starting, $(( free_kb / 1024 / 1024 )) GiB free on / is under the {{ github_runner_min_free_gb }} GiB floor" >&2
+  exit 1
+fi
