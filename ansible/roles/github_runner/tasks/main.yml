@@ -6,6 +6,3 @@
 
 - name: Configure the VM's memory
   ansible.builtin.import_tasks: memory.yml
-
-- name: Grow the VM's disk
-  ansible.builtin.import_tasks: disk.yml

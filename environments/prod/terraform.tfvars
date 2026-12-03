@@ -113,9 +113,7 @@ vms = {
     memory_mb = 1024
   }
   # Two, so a job on one can rebuild the other. 8 cores and 12 GB each: four
-  # runners, two of them build (infrastructure#350). 80 GB of disk: four Rust
-  # checks at once, the heaviest jobs the labels allow, hold about 40 GB beside
-  # the system and the swapfile (infrastructure#356; the role's README, Disk).
+  # runners, two of them build (infrastructure#350).
   "vm-ci-01" = {
     node         = "pve-2"
     rebuild      = 1
@@ -124,7 +122,7 @@ vms = {
     ip           = "10.10.1.10"
     cores        = 8
     memory_mb    = 12288
-    disk_size_gb = 80
+    disk_size_gb = 32
   }
   "vm-ci-02" = {
     node         = "pve-2"
@@ -133,7 +131,7 @@ vms = {
     ip           = "10.10.1.20"
     cores        = 8
     memory_mb    = 12288
-    disk_size_gb = 80
+    disk_size_gb = 32
   }
 }
 
