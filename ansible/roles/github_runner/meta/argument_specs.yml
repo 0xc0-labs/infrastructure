@@ -64,6 +64,10 @@ argument_specs:
         type: int
         default: 2
         description: Runners on this VM, each taking one job at a time.
+      github_runner_min_free_gb:
+        type: int
+        default: 6
+        description: Free space on /, in GiB, under which a runner does not start (README.md, Disk).
       github_runner_swap_size_mb:
         type: int
         default: 4096

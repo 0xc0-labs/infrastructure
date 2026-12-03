@@ -83,10 +83,69 @@ play runs it) keep a job's peak from killing it:
   `vm.swappiness = 10`: the Next.js build peaks at about 2.5 GB (payload#93)
   beside the system and BuildKit, and swap turns a peak that runs over into
   slowness instead of a hung VM (#235). Two builds peak at about 5 GB, inside
-  the 12 GB, and the 32 GB disk has the room.
+  the 12 GB of RAM. The swapfile takes 4 GB of the 32 GB disk (Disk, below).
 
 To check it, after the run: `swapon --show` lists `/swapfile` at 4G, and
 `sysctl vm.overcommit_memory vm.swappiness` prints 1 and 10.
+
+## Disk
+
+The CI VMs have a 32 GB disk (`disk_size_gb`, `environments/prod`). On
+2026-12-03 two Rust checks ran at once on `vm-ci-02` and both died in their
+`test` step with «No space left on device», without a log (infrastructure#356).
+The sentence that sized the disk counted two image builds and no Rust check,
+and the checks then built with full debug information.
+
+What a full VM holds, measured on 2026-12-03 in run 47152256511, job
+`check-api / check`, on `vm-ci-02` (runner instance 1), a full lint and test of
+the repository that filled the disk before:
+
+```
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sda1        32G   11G   20G  36% /var/lib/github-runner/1
+1.6G	/var/lib/github-runner/1/_work/cauce/cauce/api/target
+```
+
+- A Rust check's `target/` is 1.6 GB. It is that small because the org's
+  runners build with `line-tables-only` debug information
+  (`0xc0-labs/.github`, README, the `rust-check` section: infrastructure#356
+  depends on it, so a change there is a change here), and the job prints its
+  disk at the end.
+- The VM's baseline is about 9.4 GB: 11 GB used at the end of the job, less its
+  `target/`. That is the system, the tools, the 4 GB swapfile and the runner.
+- The worst case the labels allow is four jobs at once, of the heaviest kinds
+  that can coincide: two image builds (about 5 GB at their peak, Memory) and
+  two Rust checks (about 3.2 GB). With the baseline that is about 18 GB, and
+  about 13 GB stays free.
+
+So the disk stays at 32 GB: no VM is touched, and nothing is bounded.
+
+What a job leaves behind is emptied before and after it: the state directory,
+which holds `_work`, `_diag` and the tool cache, and the home, which holds the
+restored caches (`github-runner-reset`); BuildKit's state, removed whole;
+`/tmp` and `/var/tmp`, the unit's own; and the runner versions no instance
+uses (`github-runner-prune`). Only the system's own files (apt's cache, the
+journal) outlive a job, and neither grows with the jobs.
+
+A disk that is filling is seen before a job hits it: the CI VMs send no node
+metrics to Grafana (Prometheus scrapes `platform`'s nodes alone, and no zone
+reaches `ci` over 9100), so the check is the unit's. Before every start,
+`github-runner-space` refuses to start the runner while `/` has less than
+`github_runner_min_free_gb` (6) GiB free, and says so in the unit's log:
+
+```
+journalctl -u 'github-runner@*' | grep 'GiB free'
+```
+
+The floor is 6 GiB because a job that starts must fit above it: a build peaks
+at about 2.5 GB and a Rust check takes 1.6 GB, so 6 GiB holds either with
+room. It is far under the 13 GB the worst case leaves, so a healthy mix of jobs
+never trips it; only something eating the disk does (a leak, or full debug
+information back in a check). The unit then retries every ten seconds, so a
+full VM takes no job, and the other VM's runners do, until the space is back.
+The check reads the whole VM, so it also guards the instances the other jobs
+run on. To check it, after the run: `systemctl cat github-runner@1` lists
+`github-runner-space`, and `df -h /` shows the disk's use.
 
 ## Private names
 

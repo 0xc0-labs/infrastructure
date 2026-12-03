@@ -18,6 +18,9 @@ Environment=ACTIONS_RUNNER_RETURN_VERSION_DEPRECATED_EXIT_CODE=1
 # not start fails the job that builds an image, not the runner.
 ExecStartPre=+/usr/local/libexec/github-runner-prune %i {{ github_runner_version }}
 ExecStartPre=+/usr/local/libexec/github-runner-reset %i
+# Fails the start, and says why in the log, while the disk is under its floor:
+# no JIT config is spent on a job that would die on a full disk (README.md, Disk).
+ExecStartPre=+/usr/local/libexec/github-runner-space %i
 ExecStartPre=-+/usr/bin/systemctl restart github-runner-buildkit@%i.service
 ExecStartPre=+/usr/local/libexec/github-runner-jit %i
 # The config reaches the listener as a credential, never on a command line.
