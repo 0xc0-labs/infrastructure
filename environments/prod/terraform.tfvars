@@ -316,12 +316,15 @@ access_oidc_apps = {
     name          = "Grafana"
     redirect_uris = ["https://grafana.int.0xc0.cc/login/generic_oauth"]
   }
+  # The refresh token lets the server renew an expired session instead of
+  # logging a failure on every call of a forgotten tab.
   argocd = {
     name = "Argo CD"
     redirect_uris = [
       "https://argocd.int.0xc0.cc/auth/callback",
       "http://localhost:8085/auth/callback",
     ]
+    refresh_token_lifetime = "1d"
   }
   # Headlamp signs in with the secret; kubectl oidc-login with PKCE and no
   # secret (workspace#313). The API server takes Cloudflare's token as it is, so

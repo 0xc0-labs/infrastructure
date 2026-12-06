@@ -31,6 +31,7 @@ argocd_values:
           - openid
           - profile
           - email
+          - offline_access
     # Cloudflare's application for Argo CD admits only the team
     # 0xc0-labs/admins and the operator's emails, so whoever signs in is an
     # admin: admission is decided there, once (0xc0-labs/workspace#310).
