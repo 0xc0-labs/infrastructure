@@ -24,3 +24,16 @@
     group: root
     mode: "0644"
   notify: Reload NetworkManager
+
+# The agents run this file too, through rke2_agent.
+- name: Raise the inotify limits
+  ansible.builtin.copy:
+    dest: /etc/sysctl.d/62-rke2-inotify.conf
+    content: |
+      # Managed by Ansible (rke2_server): see the role's README.
+      fs.inotify.max_user_instances = {{ rke2_server_inotify_max_user_instances }}
+      fs.inotify.max_user_watches = {{ rke2_server_inotify_max_user_watches }}
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Apply the inotify limits

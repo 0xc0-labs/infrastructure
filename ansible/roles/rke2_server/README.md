@@ -24,6 +24,22 @@ node's pods get the new one when the node is restarted.
 Check it: `kubectl -n kube-system get cm rke2-canal-config -o
 jsonpath='{.data.veth_mtu}'`.
 
+## The inotify limits
+
+Every pod that watches files holds inotify instances, counted per user, and
+the distribution's `fs.inotify.max_user_instances` is 128. Linkerd's CNI
+plugin, Longhorn and the log agent all watch directories, so a node with many
+pods runs out and a plugin fails with `couldn't initialize inotify: too many
+open files` (#360). The role writes `/etc/sysctl.d/62-rke2-inotify.conf`
+with 8192 instances and 524288 watches, the values kind's known-issues page
+recommends (`rke2_server_inotify_max_user_instances` and
+`rke2_server_inotify_max_user_watches`). The file is part of the host
+preparation, which the agents run through `rke2_agent` too, so every node gets
+it, and `sysctl --load` applies it without a restart. Watches cost kernel
+memory only when used.
+
+Check it: `sysctl fs.inotify.max_user_instances fs.inotify.max_user_watches`.
+
 ## The API server's authentication configuration
 
 The API server starts with `--authentication-config`, a file the role writes

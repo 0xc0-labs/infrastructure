@@ -60,6 +60,14 @@ argument_specs:
         type: int
         default: 1350
         description: MTU of every pod's interface, set in rke2-canal's chart. The guests' MTU minus VXLAN's 50 bytes.
+      rke2_server_inotify_max_user_instances:
+        type: int
+        default: 8192
+        description: fs.inotify.max_user_instances. The kernel's default of 128 runs out under the pods' watchers.
+      rke2_server_inotify_max_user_watches:
+        type: int
+        default: 524288
+        description: fs.inotify.max_user_watches.
       rke2_server_node_labels:
         type: dict
         default: {}

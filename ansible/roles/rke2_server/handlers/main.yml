@@ -3,6 +3,12 @@
     name: NetworkManager
     state: reloaded
 
+- name: Apply the inotify limits
+  ansible.builtin.command:
+    cmd: sysctl --load /etc/sysctl.d/62-rke2-inotify.conf
+  changed_when: true
+  when: not ansible_check_mode
+
 # The play runs one server at a time, so etcd keeps quorum through this.
 - name: Restart rke2-server
   ansible.builtin.systemd_service:
