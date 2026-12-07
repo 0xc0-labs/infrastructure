@@ -122,6 +122,17 @@ variable "cpu_units" {
   }
 }
 
+variable "cpu_affinity" {
+  description = "Host threads the VM may run on, in Proxmox's list syntax (e.g. 4-7,12-15). Null leaves it unpinned. The CI VMs share four of pve-2's physical cores so the cluster keeps the other four (infrastructure#364)."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.cpu_affinity == null || can(regex("^[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*$", var.cpu_affinity))
+    error_message = "cpu_affinity is a list of host threads and ranges, e.g. 4-7,12-15."
+  }
+}
+
 variable "cpu_type" {
   description = "QEMU CPU model. Rocky 10 (RHEL 10) needs x86-64-v3; Debian runs on x86-64-v2-AES."
   type        = string

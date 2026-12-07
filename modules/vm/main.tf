@@ -31,6 +31,8 @@ resource "proxmox_virtual_environment_vm" "main" {
     cores = var.cores
     type  = var.cpu_type
     units = var.cpu_units
+    # null leaves the VM on every host thread.
+    affinity = var.cpu_affinity
   }
 
   # A balloon device with no target: Proxmox sees the guest's real memory use
