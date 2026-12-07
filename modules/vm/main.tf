@@ -30,6 +30,7 @@ resource "proxmox_virtual_environment_vm" "main" {
   cpu {
     cores = var.cores
     type  = var.cpu_type
+    units = var.cpu_units
   }
 
   # A balloon device with no target: Proxmox sees the guest's real memory use
