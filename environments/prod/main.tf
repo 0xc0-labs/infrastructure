@@ -297,11 +297,12 @@ module "vms" {
   source   = "../../modules/vm"
   for_each = var.vms
 
-  name      = each.key
-  rebuild   = each.value.rebuild
-  cpu_type  = each.value.cpu_type
-  cpu_units = each.value.cpu_units
-  node_name = each.value.node
+  name         = each.key
+  rebuild      = each.value.rebuild
+  cpu_type     = each.value.cpu_type
+  cpu_units    = each.value.cpu_units
+  cpu_affinity = each.value.cpu_affinity
+  node_name    = each.value.node
   # A template is missing while Packer rebuilds it. The fallback, the highest
   # VMID, never exists: a new VM fails instead of cloning another one.
   template_vm_id     = try(local.templates_by_name[each.value.template].vm_id, 2147483647)

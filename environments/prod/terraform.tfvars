@@ -115,7 +115,9 @@ vms = {
   # Two, so a job on one can rebuild the other. 8 cores and 12 GB each: four
   # runners, two of them build (infrastructure#350). cpu_units 25 against the
   # default 100: on pve-2's 16 threads a build left the cluster's VMs 20-36 %
-  # steal (infrastructure#362).
+  # steal (infrastructure#362). The weight alone left 12-32 %: a woken cluster
+  # vCPU still waits behind a running CI thread, so both VMs are pinned to
+  # physical cores 4-7 (threads n and n+8 share core n; infrastructure#364).
   "vm-ci-01" = {
     node         = "pve-2"
     rebuild      = 1
@@ -124,6 +126,7 @@ vms = {
     ip           = "10.10.1.10"
     cores        = 8
     cpu_units    = 25
+    cpu_affinity = "4-7,12-15"
     memory_mb    = 12288
     disk_size_gb = 32
   }
@@ -134,6 +137,7 @@ vms = {
     ip           = "10.10.1.20"
     cores        = 8
     cpu_units    = 25
+    cpu_affinity = "4-7,12-15"
     memory_mb    = 12288
     disk_size_gb = 32
   }
