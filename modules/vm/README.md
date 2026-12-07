@@ -45,8 +45,8 @@ No modules.
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_cores"></a> [cores](#input\_cores) | vCPUs. | `number` | `1` | no |
-| <a name="input_cpu_units"></a> [cpu\_units](#input\_cpu\_units) | Proxmox CPU weight (cpuunits) under contention on the host. 100 is Proxmox's default; the CI VMs take less so a build only uses what the cluster leaves (infrastructure#362). | `number` | `100` | no |
 | <a name="input_cpu_type"></a> [cpu\_type](#input\_cpu\_type) | QEMU CPU model. Rocky 10 (RHEL 10) needs x86-64-v3; Debian runs on x86-64-v2-AES. | `string` | `"x86-64-v2-AES"` | no |
+| <a name="input_cpu_units"></a> [cpu\_units](#input\_cpu\_units) | Proxmox CPU weight (cpuunits) under contention on the host. 100 is Proxmox's default; the CI VMs take less so a build only uses what the cluster leaves (infrastructure#362). | `number` | `100` | no |
 | <a name="input_data_datastore_id"></a> [data\_datastore\_id](#input\_data\_datastore\_id) | Datastore for the data disks. The system disk's (datastore\_id) when null. | `string` | `null` | no |
 | <a name="input_data_disks_gb"></a> [data\_disks\_gb](#input\_data\_disks\_gb) | Sizes of blank data disks, attached as scsi1 onwards in list order. None by default. Only append: removing or reordering an entry moves the disks after it onto other interfaces. | `list(number)` | `[]` | no |
 | <a name="input_datastore_id"></a> [datastore\_id](#input\_datastore\_id) | Datastore for the disk and the cloud-init drive. | `string` | n/a | yes |
