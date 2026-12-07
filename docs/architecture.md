@@ -371,7 +371,7 @@ flowchart LR
 
 Plans, applies, Packer builds and every playbook run on ephemeral
 runners, four on each CI VM (`vm-ci-01`, `vm-ci-02`, 8 cores, 12 GB and a 32 GB disk each,
-two of the four taking the `build` jobs), inside the network. The
+two of the four taking the `build` jobs, at a CPU weight of 25 against the default 100 so a build only uses what the cluster leaves), inside the network. The
 runner group admits only the reusable workflows from `0xc0-labs/.github`,
 as they are on `main`, and fork PRs go to GitHub's runners, where they get no secrets.
 RustFS and the rest of Traefik are not reachable from the internet.

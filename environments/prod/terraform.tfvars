@@ -113,7 +113,9 @@ vms = {
     memory_mb = 1024
   }
   # Two, so a job on one can rebuild the other. 8 cores and 12 GB each: four
-  # runners, two of them build (infrastructure#350).
+  # runners, two of them build (infrastructure#350). cpu_units 25 against the
+  # default 100: on pve-2's 16 threads a build left the cluster's VMs 20-36 %
+  # steal (infrastructure#362).
   "vm-ci-01" = {
     node         = "pve-2"
     rebuild      = 1
@@ -121,6 +123,7 @@ vms = {
     vnet         = "ci"
     ip           = "10.10.1.10"
     cores        = 8
+    cpu_units    = 25
     memory_mb    = 12288
     disk_size_gb = 32
   }
@@ -130,6 +133,7 @@ vms = {
     vnet         = "ci"
     ip           = "10.10.1.20"
     cores        = 8
+    cpu_units    = 25
     memory_mb    = 12288
     disk_size_gb = 32
   }

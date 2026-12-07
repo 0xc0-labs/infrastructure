@@ -111,6 +111,17 @@ variable "tags" {
   default     = []
 }
 
+variable "cpu_units" {
+  description = "Proxmox CPU weight (cpuunits) under contention on the host. 100 is Proxmox's default; the CI VMs take less so a build only uses what the cluster leaves (infrastructure#362)."
+  type        = number
+  default     = 100
+
+  validation {
+    condition     = var.cpu_units >= 1 && var.cpu_units <= 10000
+    error_message = "cpu_units is between 1 and 10000."
+  }
+}
+
 variable "cpu_type" {
   description = "QEMU CPU model. Rocky 10 (RHEL 10) needs x86-64-v3; Debian runs on x86-64-v2-AES."
   type        = string

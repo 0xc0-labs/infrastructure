@@ -254,6 +254,8 @@ variable "vms" {
     disk_size_gb = optional(number, 8)
     # Rocky 10 needs x86-64-v3.
     cpu_type = optional(string, "x86-64-v2-AES")
+    # Weight under host contention; Proxmox's default is 100.
+    cpu_units = optional(number, 100)
     # Bump to recreate the VM from its template. prevent_destroy, in the vm
     # module, has to be lifted in the same PR.
     rebuild = optional(number, 0)
