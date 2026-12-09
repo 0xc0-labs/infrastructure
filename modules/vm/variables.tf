@@ -123,7 +123,7 @@ variable "cpu_units" {
 }
 
 variable "cpu_affinity" {
-  description = "Host threads the VM may run on, in Proxmox's list syntax (e.g. 4-7,12-15). Null leaves it unpinned. The CI VMs share four of pve-2's physical cores so the cluster keeps the other four (infrastructure#364)."
+  description = "Host threads the VM may run on, in Proxmox's list syntax (e.g. 4-7,12-15). Null leaves it unpinned. The CI VMs share four of pve-2's physical cores so the cluster keeps the other four (infrastructure#364). Only root@pam may set it, not the API token: change it by hand on the node first, with `qm set <vmid> --affinity <list>`, then merge, so the plan shows nothing to change (infrastructure#366)."
   type        = string
   default     = null
 
