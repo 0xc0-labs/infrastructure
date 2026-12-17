@@ -66,7 +66,7 @@ argument_specs:
 ```
 
 **4. The role must run clean under `--check`.** This repo never runs
-`ansible-playbook` without `--check` (see `CLAUDE.md`), so a role that cannot
+`ansible-playbook` without `--check` (see `AGENTS.md`), so a role that cannot
 be check-run is a role that cannot be reviewed. Every `command`/`shell` needs
 `check_mode: false` plus `changed_when:` when it only reads, and any later task
 that consumes its output needs a guard for the check run. If a role can only be
