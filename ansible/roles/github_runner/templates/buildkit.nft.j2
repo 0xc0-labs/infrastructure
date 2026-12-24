@@ -6,11 +6,17 @@ table inet github_runner_buildkit_{{ item }}
 delete table inet github_runner_buildkit_{{ item }}
 
 table inet github_runner_buildkit_{{ item }} {
-  chain output {
-    type filter hook output priority filter; policy accept;
-    meta skuid != "buildkit-{{ item }}" accept
+  # Only what is known to be a build's comes here. The kernel's resets have no
+  # user, and `skuid !=` does not match them: under a "the rest is a build's"
+  # they were rejected, and a closed port of the VM timed out for every job.
+  chain builds {
     ip daddr 127.0.0.53 meta l4proto { tcp, udp } th dport 53 accept
     ip daddr { 127.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16 } reject with icmpx admin-prohibited
     ip6 daddr { ::1, fc00::/7, fe80::/10 } reject with icmpx admin-prohibited
+  }
+
+  chain output {
+    type filter hook output priority filter; policy accept;
+    meta skuid "buildkit-{{ item }}" jump builds
   }
 }
