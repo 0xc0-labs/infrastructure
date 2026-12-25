@@ -89,9 +89,9 @@ What Podman runs for an instance, its containers and its builds together, takes
 2 GiB at most (`github_runner_podman_memory_max`). The jobs themselves have no
 limit, there as anywhere: one that builds with Rust, Node or BuildKit has what it
 had. Measured off the VM on 2026-12-25, the heaviest of the tests that Podman is
-here for took 1.1 GiB for the job and 0.2 for its containers, besides cached
+here for took 1.2 GiB for the job and 0.2 for its containers, besides cached
 files. Two of those with their containers at the limit, and two image builds at
-their peak, are 11.2 GB of the 12.
+their peak, are 11.4 GB of the 12.
 
 To check it, after the run: `swapon --show` lists `/swapfile` at 4G, and
 `sysctl vm.overcommit_memory vm.swappiness` prints 1 and 10.
