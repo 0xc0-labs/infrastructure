@@ -133,7 +133,7 @@ argument_specs:
         description: First subordinate ID of instance 1's runner user; each instance has its own 65536, given to those that run Podman.
       github_runner_podman_memory_max:
         type: str
-        default: 3G
+        default: 2G
         description: Memory of all the containers and builds of one instance together, as systemd's MemoryMax. The job itself has no limit.
       github_runner_hosts:
         type: list

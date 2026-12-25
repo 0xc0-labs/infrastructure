@@ -85,6 +85,14 @@ play runs it) keep a job's peak from killing it:
   slowness instead of a hung VM (#235). Two builds peak at about 5 GB, inside
   the 12 GB of RAM. The swapfile takes 4 GB of the 32 GB disk (Disk, below).
 
+What Podman runs for an instance, its containers and its builds together, takes
+2 GiB at most (`github_runner_podman_memory_max`). The jobs themselves have no
+limit, there as anywhere: one that builds with Rust, Node or BuildKit has what it
+had. Measured off the VM on 2026-12-25, the heaviest of the tests that Podman is
+here for took 1.1 GiB for the job and 0.2 for its containers, besides cached
+files. Two of those with their containers at the limit, and two image builds at
+their peak, are 11.2 GB of the 12.
+
 To check it, after the run: `swapon --show` lists `/swapfile` at 4G, and
 `sysctl vm.overcommit_memory vm.swappiness` prints 1 and 10.
 
@@ -119,6 +127,14 @@ Filesystem      Size  Used Avail Use% Mounted on
   about 13 GB stays free.
 
 So the disk stays at 32 GB: no VM is touched, and nothing is bounded.
+
+Podman narrows that on a VM that has it (infrastructure#377). The heaviest of the
+tests it is here for filled 7.2 GB, off the VM on 2026-12-25: 2.6 of images, and
+the rest tools, code and what they build. Two of those at once with two image
+builds, on top of the baseline, are about 29 GB of the 31 that can be used. They
+fit, and the floor below holds the next runner back until one ends. So two
+instances of a VM have Podman, and not three; and they are not those of `build`,
+so that neither kind of job waits for the other.
 
 What a job leaves behind is emptied before and after it: the state directory,
 which holds `_work`, `_diag` and the tool cache, and the home, which holds the
@@ -358,8 +374,8 @@ journalctl -u 'github-runner@*' | grep 'no Podman'
 
 An empty list, or no line, in `inventory/hosts.yml`: the next run gives those
 instances the unit of the others, idle ones at once and a busy one when its job
-ends. What stays is used by nothing: the packages, their settings, and the unit
-`github-runner-podman@`.
+ends. What stays is used by nothing: the packages, their settings, the unit
+`github-runner-podman@`, and the step of `github-runner-reset` that ends it.
 
 ## Rootless
 

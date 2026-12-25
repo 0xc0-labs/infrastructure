@@ -5,6 +5,17 @@
 - name: Install rootless Podman
   when: github_runner_podman_instances | length > 0
   block:
+    # A job is root over its range: over one that another instance's user is in,
+    # it would open all that is of that instance.
+    - name: Refuse subordinate IDs that are another user's
+      ansible.builtin.assert:
+        that:
+          - github_runner_podman_subid_start >= github_runner_buildkit_subid_start + github_runner_count * 65536
+            or github_runner_podman_subid_start + github_runner_count * 65536 <= github_runner_buildkit_subid_start
+          - github_runner_podman_subid_start > 600100000
+        fail_msg: github_runner_podman_subid_start overlaps BuildKit's range, or useradd's.
+        quiet: true
+
     # Off the PATH, where its upgrades keep it: a job looks for podman to know
     # whether it can run containers, and on the other instances it cannot.
     - name: Create the directory of the podman program

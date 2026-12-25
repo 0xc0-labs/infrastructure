@@ -38,7 +38,7 @@ github_runner_podman_instances: []
 # clear of the BuildKit users' ranges.
 github_runner_podman_subid_start: 1100000000
 # All the containers of one instance together, and not its job.
-github_runner_podman_memory_max: 3G
+github_runner_podman_memory_max: 2G
 
 github_runner_hosts: []
 
