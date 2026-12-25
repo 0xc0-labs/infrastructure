@@ -367,6 +367,10 @@ journalctl -u 'github-runner@*' | grep 'no Podman'
 - It cannot read nor touch what is of another instance: another user, other
   subordinate IDs, and folders that only their user opens. It can see how many
   containers another one has, and what they use, in `/sys/fs/cgroup`.
+- The process of Podman that keeps the namespace is its user's, so a job can take
+  it over, and it has no `NoNewPrivileges`. It gains nothing there: the VM's
+  `root` is not in that namespace, so a program that is setuid runs in it as the
+  job's user.
 - What a container or a build of Podman reaches on the network is what its job
   reaches: it does not have the closed network of BuildKit (Rootless, below).
 
