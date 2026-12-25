@@ -15,11 +15,13 @@ instance="$1"
 user="runner-$instance"
 state="/var/lib/github-runner/$instance"
 home="/home/$user"
+{% if github_runner_podman_instances | length > 0 or github_runner_podman_unit.stat.exists %}
 # What a job ran with Podman is outside the runner's unit, and would write here
 # again: it ends first, with its runtime directory (README.md, Podman).
 for unit in "github-runner-podman@$instance.service" "user-runtime-dir@$(id -u "$user").service"; do
   [ "$(systemctl show -p ActiveState --value "$unit")" = inactive ] || systemctl stop "$unit"
 done
+{% endif %}
 install -d -o "$user" -g "$user" -m 0700 "$state" "$home"
 find "$state" -mindepth 1 -maxdepth 1 ! -name bin ! -name externals -exec rm -rf -- {} +
 find "$home" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
