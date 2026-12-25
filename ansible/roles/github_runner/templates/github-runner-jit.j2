@@ -14,6 +14,27 @@ instance="$1"
 secret_id=/etc/github-runner/approle-secret-id
 api=https://api.github.com
 
+{% if github_runner_podman_instances | length > 0 %}
+# The podman label is only for an instance where Podman works: tried as a job
+# would, by its user and with no privilege to gain, and with more IDs than the
+# user's own, or few images would run. Where it does not, the runner takes every
+# other job, and github-runner-podman-listen shows no podman to it (README.md,
+# Podman).
+if [ -f "/etc/systemd/system/github-runner@$instance.service.d/podman.conf" ]; then
+  user="runner-$instance"
+  runtime="/run/user/$(id -u "$user")"
+  # shellcheck disable=SC2016
+  if setpriv --reuid "$user" --regid "$user" --clear-groups --no-new-privs --reset-env \
+    env XDG_RUNTIME_DIR="$runtime" timeout --kill-after=5 20 \
+    /opt/podman/bin/podman unshare sh -c '[ "$(wc -l < /proc/self/uid_map)" -gt 1 ]' &&
+    touch "$runtime/podman-works"; then
+    GITHUB_RUNNER_LABELS=$(jq -c '. + ["{{ github_runner_podman_label }}"]' <<<"$GITHUB_RUNNER_LABELS")
+  else
+    echo "github-runner@$instance: no Podman, so it starts without the label {{ github_runner_podman_label }}" >&2
+  fi
+fi
+
+{% endif %}
 b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
 
 now=$(date +%s)

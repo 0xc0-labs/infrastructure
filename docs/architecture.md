@@ -385,7 +385,9 @@ Each of a VM's four runners runs its jobs as a user of its own, and builds
 images with a rootless BuildKit of its own: started empty before every job,
 stopped after it with everything it built, and reached on a Unix socket alone.
 Nothing a job builds or caches outlives it, or reaches the other runner
-([`github_runner`](../ansible/roles/github_runner/README.md)).
+([`github_runner`](../ansible/roles/github_runner/README.md)). Two of the runners
+of `vm-ci-02` also run rootless Podman, for the jobs whose tests start
+containers: the label `podman` (the role's README, Podman).
 
 ## Secrets
 

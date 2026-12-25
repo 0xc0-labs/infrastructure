@@ -1,0 +1,14 @@
+# {{ ansible_managed }}
+# What an instance whose jobs can run Podman changes of github-runner@.service
+# (README.md, Podman).
+[Service]
+# For github-runner-podman-namespace alone: github-runner-podman-listen gives
+# new privileges up for good before the listener starts, so no job has them.
+NoNewPrivileges=no
+ExecStart=
+ExecStart=/usr/local/libexec/github-runner-podman-listen %i
+ReadWritePaths=-/run/user
+# RemoveIPC= looks for what the user owns, and a job can leave something of its
+# subordinate IDs: with these, all of it goes with the unit.
+PrivateIPC=yes
+TemporaryFileSystem=/dev/shm:mode=1777,nosuid

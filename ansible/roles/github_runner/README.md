@@ -1,9 +1,9 @@
 # github_runner
 
 The ephemeral GitHub Actions runners of the CI VMs (`vm-ci-01`, `vm-ci-02`),
-and the rootless BuildKit each one builds images with. The interface is
-`meta/argument_specs.yml`; this explains the shape, and what a workflow does to
-build an image here.
+the rootless BuildKit each one builds images with, and the rootless Podman that
+some of them run containers with. The interface is `meta/argument_specs.yml`;
+this explains the shape, and what a workflow does to build an image here.
 
 ## One instance
 
@@ -64,7 +64,7 @@ nor its environment.
 
 A BuildKit that fails to start does not stop its runner: the job that builds an
 image fails, and every other job, the ones that would fix it included, still
-runs.
+runs. Nor does a Podman that fails to start ([Podman](#podman)).
 
 ## Memory
 
@@ -84,6 +84,15 @@ play runs it) keep a job's peak from killing it:
   beside the system and BuildKit, and swap turns a peak that runs over into
   slowness instead of a hung VM (#235). Two builds peak at about 5 GB, inside
   the 12 GB of RAM. The swapfile takes 4 GB of the 32 GB disk (Disk, below).
+
+What Podman runs for an instance, its containers and its builds together, takes
+2 GiB at most (`github_runner_podman_memory_max`). The jobs themselves have no
+limit, there as anywhere: one that builds with Rust, Node or BuildKit has what it
+had. Measured off the VM on 2026-12-25, the heaviest of the tests that Podman is
+here for took 1.2 GiB for the job and 0.2 for its containers, besides cached
+files. Two of those with their containers at the limit, and two image builds at
+their peak, are 11.4 GB of the 12, before what the system uses: at that moment
+the swap takes the rest.
 
 To check it, after the run: `swapon --show` lists `/swapfile` at 4G, and
 `sysctl vm.overcommit_memory vm.swappiness` prints 1 and 10.
@@ -120,6 +129,15 @@ Filesystem      Size  Used Avail Use% Mounted on
 
 So the disk stays at 32 GB: no VM is touched, and nothing is bounded.
 
+Podman narrows that on a VM that has it (infrastructure#377). The heaviest of the
+tests it is here for filled 7.2 GB, off the VM on 2026-12-25: 2.6 of images, and
+the rest tools, code and what they build. Two of those at once with two image
+builds, on top of the baseline, are about 29 GB of the 31 that can be used. They
+fit, with little to spare: a job that builds an image and Rust too took 3.7 GB
+there, and two of those instead leave almost nothing. A full disk fails the four
+jobs of the VM, so two of its instances have Podman, and not three. They are not
+those of `build`, so that neither kind of job waits for the other.
+
 What a job leaves behind is emptied before and after it: the state directory,
 which holds `_work`, `_diag` and the tool cache, and the home, which holds the
 restored caches (`github-runner-reset`); BuildKit's state, removed whole;
@@ -141,7 +159,8 @@ The floor is 6 GiB because a job that starts must fit above it: a build peaks
 at about 2.5 GB and a Rust check takes 1.6 GB, so 6 GiB holds either with
 room. It is far under the 13 GB the worst case leaves, so a healthy mix of jobs
 never trips it; only something eating the disk does (a leak, or full debug
-information back in a check). The unit then retries every ten seconds, so a
+information back in a check). On a VM with Podman a healthy mix can: the next
+runner waits until a job ends. The unit then retries every ten seconds, so a
 full VM takes no job, and the other VM's runners do, until the space is back.
 The check reads the whole VM, so it also guards the instances the other jobs
 run on. To check it, after the run: `systemctl cat github-runner@1` lists
@@ -292,6 +311,78 @@ What to keep in mind:
 - `docker buildx`, if a workflow brings it, drives the same daemon with
   `docker buildx create --driver remote "$BUILDKIT_HOST"`. The runner installs
   neither Docker nor Buildx.
+
+## Podman
+
+BuildKit builds images and runs nothing. A job whose tests start containers runs
+on an instance of `github_runner_podman_instances`, whose jobs can also run
+rootless Podman 5 (infrastructure#377), with the label `podman`:
+
+```yaml
+runs-on: { group: 0xc0, labels: podman }
+```
+
+Those instances keep all the rest: their other labels, their BuildKit, and any
+job of the group. A Podman starts empty with each job and ends with it: images,
+containers, volumes, networks and secrets are in the job's home and runtime
+directory. So every job downloads and builds the images it uses.
+
+What each one has besides, for `<n>`:
+
+| What | Where |
+|---|---|
+| Its changes to the runner's unit | `github-runner@<n>.service.d/podman.conf` |
+| The systemd of its own that its containers run under, as `runner-<n>` | `github-runner-podman@<n>.service` |
+| The runtime directory of both, a tmpfs | `/run/user/<uid of runner-<n>>` |
+| 65536 subordinate IDs, from `github_runner_podman_subid_start` | `/etc/subuid`, `/etc/subgid` |
+| The program, which only their jobs find on the `PATH` | `/opt/podman/bin/podman` |
+
+The program is out of `/usr/bin` because a job looks for it to know whether it
+can run containers. On the instances without Podman it finds none, as before.
+
+### What Podman needs
+
+| What stopped it | What those instances have |
+|---|---|
+| `NoNewPrivileges=yes`: `newuidmap`, which is setuid, maps nothing | It is needed once, to make the user namespace, which a process of Podman then keeps for every later `podman`. `github-runner-podman-namespace` makes it before there is a job. Then `github-runner-podman-listen` gives new privileges up for good and starts the runner: **no job can gain one, there as anywhere** |
+| `runner-<n>` had no subordinate IDs | A range that no other user has, BuildKit's included |
+| Nothing gave a container a cgroup, for its limits | `github-runner-podman@<n>.service`, as closed as the runner's unit, since a job can start any process in it |
+| `ProtectProc=invisible` hides process 1, where Podman looks for who makes the cgroups | `cgroup_manager = "systemd"` in `/etc/containers/containers.conf` |
+
+Debian 13's kernel needs nothing more (Rootless, below). There are no pods and
+no `--init`: `catatonit` is added when a job needs them.
+
+### When it does not start
+
+Before it registers, `github-runner-jit` tries Podman as a job would. Where it
+does not work, the runner registers without the label `podman`, takes every other
+job, finds no `podman`, and says so:
+
+```
+journalctl -u 'github-runner@*' | grep 'no Podman'
+```
+
+### What a job can do there
+
+- What it leaves goes before the next one: `github-runner-reset` kills everything
+  under `github-runner-podman@<n>`, and then empties the runtime directory and
+  the home.
+- It cannot read nor touch what is of another instance: another user, other
+  subordinate IDs, and folders that only their user opens. It can see how many
+  containers another one has, and what they use, in `/sys/fs/cgroup`.
+- The process of Podman that keeps the namespace is its user's, so a job can take
+  it over, and it has no `NoNewPrivileges`. It gains nothing there: the VM's
+  `root` is not in that namespace, so a program that is setuid runs in it as the
+  job's user.
+- What a container or a build of Podman reaches on the network is what its job
+  reaches: it does not have the closed network of BuildKit (Rootless, below).
+
+### To take it away
+
+An empty list, or no line, in `inventory/hosts.yml`: the next run gives those
+instances the unit of the others, idle ones at once and a busy one when its job
+ends. What stays is used by nothing: the packages, their settings, the unit
+`github-runner-podman@`, and the step of `github-runner-reset` that ends it.
 
 ## Rootless
 

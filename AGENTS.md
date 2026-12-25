@@ -102,7 +102,8 @@ started empty before every job and stopped after it, so nothing a job builds
 or caches outlives it or reaches the other runner (the role's `README.md`). No
 secret goes on a command line there, where any process could read it. Each
 runner carries the `0xc0` label and its VM's name, so a job can pin itself to
-one VM.
+one VM. Those with the label `podman` also run rootless Podman for their jobs,
+empty for each one (the role's `README.md`, Podman).
 
 `playbooks/cluster.yml` builds the cluster: `haproxy`, `keepalived` and the
 public tunnel's `cloudflared` on the `lb` pair, holding the VIPs, then

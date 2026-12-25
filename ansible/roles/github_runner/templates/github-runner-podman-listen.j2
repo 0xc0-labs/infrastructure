@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+# Starts instance $1's listener, as its user, where a job can run Podman. The
+# unit lets the user gain privileges, for github-runner-podman-namespace: from
+# here on nothing can, and every job is under this (README.md, Podman).
+set -euo pipefail
+runtime="/run/user/$(id -u)"
+# github-runner-jit says whether Podman works. Where it does not, a job finds
+# what it finds on any other instance: no podman.
+if [ -f "$runtime/podman-works" ]; then
+  export XDG_RUNTIME_DIR="$runtime" PATH="$PATH:/opt/podman/bin"
+fi
+exec setpriv --no-new-privs /usr/local/libexec/github-runner-listen "$1"

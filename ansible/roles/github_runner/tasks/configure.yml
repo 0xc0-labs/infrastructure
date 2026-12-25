@@ -72,6 +72,13 @@
   loop_control:
     label: "{{ item.0 }} buildkit-{{ item.1 }}"
 
+# A job that was running Podman when it was taken away still has to be ended:
+# github-runner-reset does it wherever Podman has been (README.md, Podman).
+- name: Look for a Podman of before
+  ansible.builtin.stat:
+    path: /etc/systemd/system/github-runner-podman@.service
+  register: github_runner_podman_unit
+
 - name: Install the runner helpers
   ansible.builtin.template:
     src: "{{ item }}.j2"
