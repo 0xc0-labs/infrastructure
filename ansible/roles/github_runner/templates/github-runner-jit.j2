@@ -11,11 +11,29 @@ set -euo pipefail
 instance="$1"
 # shellcheck disable=SC1091
 . /etc/github-runner/app.env
-# An instance with a group and labels of its own (README.md, Podman).
-# shellcheck disable=SC1090
-[ ! -f "/etc/github-runner/$instance.env" ] || . "/etc/github-runner/$instance.env"
 secret_id=/etc/github-runner/approle-secret-id
 api=https://api.github.com
+
+# The podman label is only for an instance where Podman works: tried as a job
+# would, by its user and with no privilege to gain, and with more IDs than the
+# user's own, or few images would run. Where it does not, the runner takes every
+# other job, and github-runner-podman-listen shows no podman to it (README.md,
+# Podman).
+podman=false
+if jq -e --argjson instance "$instance" 'index($instance)' \
+  <<<"${GITHUB_RUNNER_PODMAN_INSTANCES:-[]}" >/dev/null; then
+  user="runner-$instance"
+  runtime="/run/user/$(id -u "$user")"
+  # shellcheck disable=SC2016
+  if setpriv --reuid "$user" --regid "$user" --clear-groups --no-new-privs --reset-env \
+    env XDG_RUNTIME_DIR="$runtime" timeout --kill-after=5 20 \
+    /opt/podman/bin/podman unshare sh -c '[ "$(wc -l < /proc/self/uid_map)" -gt 1 ]' &&
+    touch "$runtime/podman-works"; then
+    podman=true
+  else
+    echo "github-runner@$instance: no Podman, so it starts without the label $GITHUB_RUNNER_PODMAN_LABEL" >&2
+  fi
+fi
 
 b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
 
@@ -72,9 +90,11 @@ gh_api GET "/orgs/$GITHUB_ORG/actions/runner-groups/$group_id/runners?per_page=1
 
 body=$(jq -n --arg name "$(hostname)-$instance-$now" --argjson group "$group_id" \
   --argjson labels "$GITHUB_RUNNER_LABELS" --arg build_label "$GITHUB_RUNNER_BUILD_LABEL" \
-  --argjson build_instances "$GITHUB_RUNNER_BUILD_INSTANCES" --arg instance "$instance" \
+  --argjson build_instances "$GITHUB_RUNNER_BUILD_INSTANCES" --argjson instance "$instance" \
+  --argjson podman "$podman" --arg podman_label "${GITHUB_RUNNER_PODMAN_LABEL:-}" \
   '{name: $name, runner_group_id: $group,
-    labels: ($labels + (if ($build_instances | map(tostring) | index($instance)) != null then [$build_label] else [] end)),
+    labels: ($labels + (if ($build_instances | index($instance)) != null then [$build_label] else [] end)
+      + (if $podman then [$podman_label] else [] end)),
     work_folder: "_work"}')
 config=$(gh_api POST "/orgs/$GITHUB_ORG/actions/runners/generate-jitconfig" "$token" -d "$body" |
   jq -r .encoded_jit_config)

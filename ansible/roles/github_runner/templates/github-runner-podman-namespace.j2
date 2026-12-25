@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+# Makes the user namespace this instance's job will run Podman in, as its user
+# and before there is a job.
+#
+# Podman needs newuidmap, which is setuid, only for this. A process of its own
+# keeps the namespace, and every later podman joins it, so a job runs Podman
+# with no privilege to gain (README.md, Podman).
+set -euo pipefail
+XDG_RUNTIME_DIR="/run/user/$(id -u)"
+export XDG_RUNTIME_DIR
+# An instance without Podman, or one whose user manager did not start.
+[ -S "$XDG_RUNTIME_DIR/bus" ] || exit 0
+exec timeout --kill-after=5 30 /opt/podman/bin/podman unshare true

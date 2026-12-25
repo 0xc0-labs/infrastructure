@@ -1,10 +1,9 @@
 # github_runner
 
 The ephemeral GitHub Actions runners of the CI VMs (`vm-ci-01`, `vm-ci-02`),
-and the rootless BuildKit each one builds images with. The interface is
-`meta/argument_specs.yml`; this explains the shape, and what a workflow does to
-build an image here. One VM has an instance more, for jobs that run containers
-([Podman](#podman)).
+the rootless BuildKit each one builds images with, and the rootless Podman that
+some of them run containers with. The interface is `meta/argument_specs.yml`;
+this explains the shape, and what a workflow does to build an image here.
 
 ## One instance
 
@@ -65,13 +64,12 @@ nor its environment.
 
 A BuildKit that fails to start does not stop its runner: the job that builds an
 image fails, and every other job, the ones that would fix it included, still
-runs.
+runs. Nor does a Podman that fails to start ([Podman](#podman)).
 
 ## Memory
 
 The VMs have 12 GB of RAM (4 GB until infrastructure#350) and the node has
-little to spare. The instance `podman` cannot take more than 5 GiB of it
-(`github_runner_podman_memory_max`), and two settings
+little to spare, so two settings
 (`tasks/memory.yml`, only on the CI VMs: the role is not baked, and no other
 play runs it) keep a job's peak from killing it:
 
@@ -121,13 +119,6 @@ Filesystem      Size  Used Avail Use% Mounted on
   about 13 GB stays free.
 
 So the disk stays at 32 GB: no VM is touched, and nothing is bounded.
-
-`vm-ci-02` also has the instance `podman` ([Podman](#podman)). Its images take
-4 GiB at most between jobs, and a job of the repo it is for, measured in a copy
-of the unit off the VM on 2026-12-25, 2.6 GB of images and 4.5 GB of tools, code
-and builds. At the worst moment of the other four that leaves about the 6 GiB
-under which no runner starts (below): then one waits for another to end, on that
-VM alone.
 
 What a job leaves behind is emptied before and after it: the state directory,
 which holds `_work`, `_diag` and the tool cache, and the home, which holds the
@@ -304,75 +295,71 @@ What to keep in mind:
 
 ## Podman
 
-BuildKit builds images and runs nothing, so a job whose tests start containers
-has no way to do it on the instances above. With `github_runner_podman: true` a
-VM has one more, called `podman`, whose jobs run rootless Podman 5
-(infrastructure#377). `vm-ci-02` has it (`inventory/hosts.yml`). The others
-change in nothing: not a unit, a user nor a label.
+BuildKit builds images and runs nothing. A job whose tests start containers runs
+on an instance of `github_runner_podman_instances`, whose jobs can also run
+rootless Podman 5 (infrastructure#377), with the label `podman`:
+
+```yaml
+runs-on: { group: 0xc0, labels: podman }
+```
+
+Those instances keep all the rest: their other labels, their BuildKit, and any
+job of the group. A Podman starts empty with each job and ends with it: images,
+containers, volumes, networks and secrets are in the job's home and runtime
+directory. So every job downloads and builds the images it uses.
+
+What each one has besides, for `<n>`:
 
 | What | Where |
 |---|---|
-| The runner, as `runner-podman` (user and group 1900) | `github-runner@podman.service`: the unit of the others, and what it changes in `github-runner@podman.service.d` |
-| Its runner group and label | `0xc0-podman` and `podman`: never `0xc0` |
-| The user manager its containers run under | `user@1900.service` |
-| The limit of memory of all of it, 5 GiB | `user-1900.slice` |
-| The images that stay between jobs | `/var/lib/github-runner-podman/storage` |
+| Its changes to the runner's unit | `github-runner@<n>.service.d/podman.conf` |
+| The systemd of its own that its containers run under, as `runner-<n>` | `github-runner-podman@<n>.service` |
+| The runtime directory of both, a tmpfs | `/run/user/<uid of runner-<n>>` |
+| 65536 subordinate IDs, from `github_runner_podman_subid_start` | `/etc/subuid`, `/etc/subgid` |
+| The program, which only their jobs find on the `PATH` | `/opt/podman/bin/podman` |
 
-A job asks for it with both names:
-`runs-on: {group: 0xc0-podman, labels: podman}`. The group is made in `.github`
-(`modules/runner-group`), for one repo and for one reusable workflow of `main`.
-It has to exist before the instance starts: `github-runner-jit` refuses to
-register it anywhere else, and the unit tries again every ten seconds.
+The program is out of `/usr/bin` because a job looks for it to know whether it
+can run containers. On the instances without Podman it finds none, as before.
 
-### What stopped Podman, and what changes
+### What Podman needs
 
-| What the other instances have | What Podman needs | What `podman` has |
-|---|---|---|
-| `NoNewPrivileges=yes`, so `newuidmap`, which is setuid, maps nothing | To map its subordinate IDs, once: a process of Podman keeps the user namespace, and every later `podman` joins it | `github-runner-podman-listen` makes the namespace before the listener starts, and then gives up new privileges for good, as `NoNewPrivileges=yes` does. No job runs before that |
-| No subordinate IDs for `runner-<n>` | 65536 of them | A range that no other user holds |
-| No user manager, so nothing gives a container a cgroup | A systemd of the user's own, for the limits of memory and processes | `user@1900.service`, with `linger`, started again for each job. It has the sandbox of the runner's unit: a job can ask it to start any process, which would leave the unit's otherwise |
-| `ProtectSystem=strict` | To write its images and its runtime directory | Both, and nothing else, open to it |
-| `ProtectProc=invisible`, which hides the process 1 that Podman looks at to choose who makes the cgroups | To be told | `cgroup_manager = "systemd"` in `/etc/containers/containers.conf` |
+| What stopped it | What those instances have |
+|---|---|
+| `NoNewPrivileges=yes`: `newuidmap`, which is setuid, maps nothing | It is needed once, to make the user namespace, which a process of Podman then keeps for every later `podman`. `github-runner-podman-namespace` makes it before there is a job. Then `github-runner-podman-listen` gives new privileges up for good and starts the runner: **no job can gain one, there as anywhere** |
+| `runner-<n>` had no subordinate IDs | A range that no other user has, BuildKit's included |
+| Nothing gave a container a cgroup, for its limits | `github-runner-podman@<n>.service`, as closed as the runner's unit, since a job can start any process in it |
+| `ProtectProc=invisible` hides process 1, where Podman looks for who makes the cgroups | `cgroup_manager = "systemd"` in `/etc/containers/containers.conf` |
 
-Debian 13's kernel needs nothing more: it allows user namespaces and has
-`overlay` in them already (Rootless, below). Podman is installed without its
-recommended packages, such as Buildah and CRIU, which nothing here uses. None of
-the installed ones brings a setuid program.
+Debian 13's kernel needs nothing more (Rootless, below). There are no pods and
+no `--init`: `catatonit` is added when a job needs them.
 
-### Between two jobs
+### When it does not start
 
-`github-runner-podman-reset`, before each start and after each stop, does what
-`github-runner-reset` does for the others, and:
+Before it registers, `github-runner-jit` tries Podman as a job would. Where it
+does not work, the runner registers without the label `podman`, takes every other
+job, finds no `podman`, and says so:
 
-1. Kills `user@1900.service` with everything under it: containers, builds and
-   whatever the job left there. Killed, so a container that ignores a signal
-   makes no difference, nor does a job that was cancelled or a VM that restarted.
-2. Removes everything Podman keeps but the images: containers, half-made
-   builds, volumes, networks, secrets, and the images that have no name and that
-   no other one is made from.
-3. Leaves the rest for the next job, or removes it all when it is over 4 GiB
-   (`github_runner_podman_store_max_gb`), older than 7 days
-   (`github_runner_podman_store_max_days`), or cannot be cleaned.
+```
+journalctl -u 'github-runner@*' | grep 'no Podman'
+```
 
-**Those images are the one thing here that a job leaves to the next one.** A job
-can put anything in them, under any name, and the next job of that repo would
-run it, of another branch too. So the group admits one repo and one workflow,
-whose token only reads the code, and no secret may ever reach that workflow.
-With `github_runner_podman_store_max_gb: 0` nothing stays, and every job
-downloads and builds its images again.
+### What a job can do there
 
-What a build or a container reaches is what its job reaches: Podman does not
-have the closed network of BuildKit (Rootless, below).
+- What it leaves goes before the next one: `github-runner-reset` kills everything
+  under `github-runner-podman@<n>`, and then empties the runtime directory and
+  the home.
+- It cannot read nor touch what is of another instance: another user, other
+  subordinate IDs, and folders that only their user opens. It can see how many
+  containers another one has, and what they use, in `/sys/fs/cgroup`.
+- What a container or a build of Podman reaches on the network is what its job
+  reaches: it does not have the closed network of BuildKit (Rootless, below).
 
-### To check it, and to take it away
+### To take it away
 
-After the run of the playbook, on the VM:
-`systemctl status github-runner@podman user@1900`, and
-`journalctl -u github-runner@podman` for what the reset removed. A job's own
-`grep NoNewPrivs /proc/self/status` says 1.
-
-`github_runner_podman: false`, or no line, takes the instance away at the next
-run, with its user and its images; a job it is running is lost. Packages stay.
+An empty list, or no line, in `inventory/hosts.yml`: the next run gives those
+instances the unit of the others, idle ones at once and a busy one when its job
+ends. What stays is used by nothing: the packages, their settings, and the unit
+`github-runner-podman@`.
 
 ## Rootless
 

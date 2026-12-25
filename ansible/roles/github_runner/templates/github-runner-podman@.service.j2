@@ -1,0 +1,36 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Containers of GitHub Actions runner %i
+# The systemd of runner-%i's own, which Podman asks for each container's cgroup.
+# github-runner@%i starts it before its job, and github-runner-reset stops it
+# after; never enabled. An instance without Podman passes over it.
+ConditionPathExists=/etc/systemd/system/github-runner@%i.service.d/podman.conf
+
+[Service]
+Type=notify
+User=runner-%i
+Group=runner-%i
+# Its runtime directory, new: a tmpfs of a tenth of the memory, where every
+# Podman without root has it, and the one place AppArmor lets pasta use.
+ExecStartPre=+/bin/sh -c 'exec systemctl restart "user-runtime-dir@$$(id -u runner-%i).service"'
+ExecStart=/bin/sh -c 'XDG_RUNTIME_DIR="/run/user/$$(id -u)" exec /usr/lib/systemd/systemd --user'
+# Under the 90 seconds the runner has to start, which goes on without it.
+TimeoutStartSec=20s
+Delegate=pids memory cpu
+DelegateSubgroup=init.scope
+# All its containers and builds together, and not the job itself (README.md, Memory).
+MemoryMax={{ github_runner_podman_memory_max }}
+# A container over a limit of its own ends alone.
+OOMPolicy=continue
+# Killed, not asked: a container can ignore that.
+KillSignal=SIGKILL
+SuccessExitStatus=SIGKILL
+# A job can start any process here, so it is as closed as the runner's unit.
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateIPC=yes
+RemoveIPC=yes
+TemporaryFileSystem=/dev/shm:mode=1777,nosuid
+ProtectProc=invisible
+ProtectSystem=strict
+ReadWritePaths=-/run/user -/home/runner-%i -/var/lib/github-runner/%i

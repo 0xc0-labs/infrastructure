@@ -22,6 +22,12 @@ ExecStartPre=+/usr/local/libexec/github-runner-reset %i
 # no JIT config is spent on a job that would die on a full disk (README.md, Disk).
 ExecStartPre=+/usr/local/libexec/github-runner-space %i
 ExecStartPre=-+/usr/bin/systemctl restart github-runner-buildkit@%i.service
+{% if github_runner_podman_instances | length > 0 %}
+# Podman, for the instances that have it: the others pass over both. "-": where
+# it does not start, the runner does, and says so (README.md, Podman).
+ExecStartPre=-+/usr/bin/systemctl start github-runner-podman@%i.service
+ExecStartPre=-/usr/local/libexec/github-runner-podman-namespace
+{% endif %}
 ExecStartPre=+/usr/local/libexec/github-runner-jit %i
 # The config reaches the listener as a credential, never on a command line.
 # systemd loads credentials again for every ExecStartPre=, so the ones before

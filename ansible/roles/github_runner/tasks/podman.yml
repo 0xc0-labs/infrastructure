@@ -1,139 +1,144 @@
-# One more instance, whose jobs run rootless Podman. Why each thing: README.md,
-# Podman. Nothing here touches the other instances.
+# Rootless Podman for the instances of github_runner_podman_instances. Why each
+# thing: README.md, Podman. With none, nothing is installed, and what one that is
+# no longer in the list had is taken away.
 
-# No recommended packages: nothing here uses Buildah or CRIU.
 - name: Install rootless Podman
-  ansible.builtin.apt:
-    name: [podman, crun, passt, aardvark-dns, dbus-user-session, uidmap]
-    state: present
-    install_recommends: false
+  when: github_runner_podman_instances | length > 0
+  block:
+    # Off the PATH, where its upgrades keep it: a job looks for podman to know
+    # whether it can run containers, and on the other instances it cannot.
+    - name: Create the directory of the podman program
+      ansible.builtin.file:
+        path: /opt/podman/bin
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
 
-- name: Keep its images where the instance's reset looks for them
-  ansible.builtin.copy:
-    dest: /etc/containers/storage.conf
-    content: |
-      # Managed by Ansible (github_runner): README.md, Podman.
-      [storage]
-      driver = "overlay"
-      runroot = "/run/containers/storage"
-      graphroot = "/var/lib/containers/storage"
-      rootless_storage_path = "/var/lib/github-runner-podman/storage"
-    owner: root
-    group: root
-    mode: "0644"
+    - name: Read where the podman program goes
+      ansible.builtin.command:
+        cmd: dpkg-divert --truename /usr/bin/podman
+      register: github_runner_podman_program
+      changed_when: false
+      check_mode: false
 
-# Podman looks at process 1 to choose, which the unit hides from it.
-- name: Have the user's systemd make its containers' cgroups
-  ansible.builtin.copy:
-    dest: /etc/containers/containers.conf
-    content: |
-      # Managed by Ansible (github_runner): README.md, Podman.
-      [engine]
-      cgroup_manager = "systemd"
-    owner: root
-    group: root
-    mode: "0644"
+    - name: Have the podman program go there
+      ansible.builtin.command:
+        cmd: dpkg-divert --local --add --rename --divert /opt/podman/bin/podman /usr/bin/podman
+      changed_when: true
+      when: github_runner_podman_program.stdout != '/opt/podman/bin/podman'
 
-- name: Create the Podman instance's group
-  ansible.builtin.group:
-    name: runner-podman
-    gid: "{{ github_runner_podman_uid }}"
+    # Podman's packages start it, as root, for a kind of network that only root's
+    # containers have. Before the package, so that it never runs.
+    - name: Keep netavark's DHCP proxy from starting
+      ansible.builtin.file:
+        path: "/etc/systemd/system/netavark-dhcp-proxy.{{ item }}"
+        src: /dev/null
+        state: link
+      loop: [service, socket]
 
-# system: useradd gives a user of the system no subordinate IDs of its own choice.
-- name: Create the Podman instance's user
-  ansible.builtin.user:
-    name: runner-podman
-    uid: "{{ github_runner_podman_uid }}"
-    group: runner-podman
-    system: true
-    shell: /bin/bash
-    home: /home/runner-podman
-    create_home: true
+    # No recommended packages: nothing here uses Buildah or CRIU.
+    - name: Install Podman
+      ansible.builtin.apt:
+        name: [podman, crun, passt, aardvark-dns, dbus-user-session, uidmap]
+        state: present
+        install_recommends: false
 
-- name: Give the Podman instance its subordinate IDs
+    - name: Create the directory of Podman's settings
+      ansible.builtin.file:
+        path: /etc/containers
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    # Podman looks at process 1 to choose, which the units hide from it.
+    - name: Have the instance's own systemd make its containers' cgroups
+      ansible.builtin.copy:
+        dest: /etc/containers/containers.conf
+        content: |
+          # Managed by Ansible (github_runner): README.md, Podman.
+          [engine]
+          cgroup_manager = "systemd"
+        owner: root
+        group: root
+        mode: "0644"
+
+    # Said, so that it fails where it cannot be: the other one copies every layer.
+    - name: Have Podman store layers with overlayfs
+      ansible.builtin.copy:
+        dest: /etc/containers/storage.conf
+        content: |
+          # Managed by Ansible (github_runner): README.md, Podman.
+          [storage]
+          driver = "overlay"
+          runroot = "/run/containers/storage"
+          graphroot = "/var/lib/containers/storage"
+        owner: root
+        group: root
+        mode: "0644"
+
+    # The instance's user runs both.
+    - name: Install the Podman helpers
+      ansible.builtin.template:
+        src: "{{ item }}.j2"
+        dest: "/usr/local/libexec/{{ item }}"
+        owner: root
+        group: root
+        mode: "0755"
+      loop: [github-runner-podman-listen, github-runner-podman-namespace]
+
+    - name: Install the unit of the containers' user manager
+      ansible.builtin.template:
+        src: github-runner-podman@.service.j2
+        dest: /etc/systemd/system/github-runner-podman@.service
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart idle runners
+
+- name: Give each of those instances its subordinate IDs, and no other
   ansible.builtin.lineinfile:
-    path: "{{ item }}"
-    regexp: "^runner-podman:"
-    line: "runner-podman:{{ github_runner_podman_subid_start }}:65536"
+    path: "{{ item.0 }}"
+    regexp: "^runner-{{ item.1 }}:"
+    line: "runner-{{ item.1 }}:{{ github_runner_podman_subid_start + (item.1 - 1) * 65536 }}:65536"
+    state: "{{ 'present' if item.1 in github_runner_podman_instances else 'absent' }}"
     owner: root
     group: root
     mode: "0644"
-  loop: [/etc/subuid, /etc/subgid]
-
-- name: Write the Podman instance's group and labels
-  ansible.builtin.template:
-    src: podman.env.j2
-    dest: /etc/github-runner/podman.env
-    owner: root
-    group: root
-    mode: "0600"
-  notify: Restart the idle Podman runner
-
-- name: Install the Podman instance's reset
-  ansible.builtin.template:
-    src: github-runner-podman-reset.j2
-    dest: /usr/local/libexec/github-runner-podman-reset
-    owner: root
-    group: root
-    mode: "0700"
-
-- name: Install the Podman listener's start
-  ansible.builtin.template:
-    src: github-runner-podman-listen.j2
-    dest: /usr/local/libexec/github-runner-podman-listen
-    owner: root
-    group: root
-    mode: "0755"
-
-- name: Create the Podman instance's state directory
-  ansible.builtin.file:
-    path: /var/lib/github-runner/podman
-    state: directory
-    owner: runner-podman
-    group: runner-podman
-    mode: "0700"
-
-- name: Create the install's mount points in the Podman instance's state directory
-  ansible.builtin.file:
-    path: "/var/lib/github-runner/podman/{{ item }}"
-    state: directory
-    owner: root
-    group: root
-    mode: "0755"
-  loop: [bin, externals]
-
-- name: Create the directories of the Podman instance's settings
-  ansible.builtin.file:
-    path: "/etc/systemd/system/{{ item }}.d"
-    state: directory
-    owner: root
-    group: root
-    mode: "0755"
-  loop: "{{ github_runner_podman_dropins | map(attribute='unit') | list }}"
-
-- name: Install the Podman instance's settings
-  ansible.builtin.template:
-    src: "{{ item.template }}"
-    dest: "/etc/systemd/system/{{ item.unit }}.d/github-runner.conf"
-    owner: root
-    group: root
-    mode: "0644"
-  loop: "{{ github_runner_podman_dropins }}"
+  loop: "{{ ['/etc/subuid', '/etc/subgid'] | product(range(1, github_runner_count + 1)) | list }}"
   loop_control:
-    label: "{{ item.unit }}"
+    label: "{{ item.0 }} runner-{{ item.1 }}"
+
+- name: Create the directory of each of those instances' settings
+  ansible.builtin.file:
+    path: "/etc/systemd/system/github-runner@{{ item }}.service.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ range(1, github_runner_count + 1) | select('in', github_runner_podman_instances) | list }}"
+
+- name: Install each of those instances' settings
+  ansible.builtin.template:
+    src: github-runner@podman.conf.j2
+    dest: "/etc/systemd/system/github-runner@{{ item }}.service.d/podman.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ range(1, github_runner_count + 1) | select('in', github_runner_podman_instances) | list }}"
   register: github_runner_podman_settings
-  notify: Restart the idle Podman runner
+  notify: Restart idle runners
 
-# Or logind stops the manager of a user with no session.
-- name: Let the Podman instance's user manager run without a session
-  ansible.builtin.command:
-    cmd: loginctl enable-linger runner-podman
-    creates: /var/lib/systemd/linger/runner-podman
+- name: Take the settings away from the instances that run no Podman
+  ansible.builtin.file:
+    path: "/etc/systemd/system/github-runner@{{ item }}.service.d/podman.conf"
+    state: absent
+  loop: "{{ range(1, github_runner_count + 1) | reject('in', github_runner_podman_instances) | list }}"
+  register: github_runner_podman_taken
+  notify: Restart idle runners
 
-- name: Enable and start the Podman runner
+- name: Have systemd read those settings
   ansible.builtin.systemd_service:
-    name: github-runner@podman
-    enabled: true
-    state: started
     daemon_reload: true
-  when: not (ansible_check_mode and github_runner_podman_settings.changed)
+  when: github_runner_podman_settings.changed or github_runner_podman_taken.changed

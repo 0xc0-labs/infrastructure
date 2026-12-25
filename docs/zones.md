@@ -293,6 +293,7 @@ its PR. Those marked **(code)** are also validations in
     BuildKit answers on a Unix socket that only its own jobs open, and its
     builds reach the internet alone: nothing on the VM, nor inside the
     network (#203; `ansible/roles/github_runner/README.md`). A runner, or its
-    BuildKit, that opens a port is a **critical** finding. The instance
-    `podman` of `vm-ci-02` has no daemon either; its jobs, as any job, can open
-    a port while they run, and the zone's group lets only SSH in.
+    BuildKit, that opens a port is a **critical** finding. Podman, where a
+    runner has it, has no daemon on the network either: a job's containers can
+    open a port while it runs, as any job can, and the zone's group lets only
+    SSH in.

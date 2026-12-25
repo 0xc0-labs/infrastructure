@@ -26,9 +26,10 @@ argument_specs:
         what it built. The job reaches it only through its Unix socket, at
         $BUILDKIT_HOST, and its builds reach the internet alone, through a
         network of their own (README.md).
-      - With github_runner_podman, one more instance, podman, whose jobs run
-        rootless Podman, in a runner group of its own. Without it, that
-        instance is taken away (README.md, Podman).
+      - The jobs of the instances in github_runner_podman_instances can also run
+        rootless Podman, which starts empty with each job and ends with it. One
+        where Podman does not start registers without its label, and takes every
+        other job. An empty list takes it away (README.md, Podman).
     options:
       github_runner_app_id:
         type: str
@@ -117,39 +118,23 @@ argument_specs:
         elements: int
         default: [1]
         description: Instance numbers that also carry the build label, so a workflow targeting it gets at most one job per VM.
-      github_runner_podman:
-        type: bool
-        default: false
-        description: Whether this VM also has the instance podman, whose jobs run rootless Podman (README.md, Podman).
-      github_runner_podman_group:
+      github_runner_podman_label:
         type: str
-        default: "0xc0-podman"
-        description: Runner group of the instance podman. It has to exist before the instance starts.
-      github_runner_podman_labels:
+        default: podman
+        description: Label that the instances where Podman works carry besides the others.
+      github_runner_podman_instances:
         type: list
-        elements: str
-        default: [podman]
-        description: Labels of the instance podman, instead of the others'.
-      github_runner_podman_uid:
-        type: int
-        default: 1900
-        description: User and group ID of runner-podman, free on the VM and 1000 or more.
+        elements: int
+        default: []
+        description: Instance numbers whose jobs can also run rootless Podman (README.md, Podman). Empty, none can.
       github_runner_podman_subid_start:
         type: int
         default: 1100000000
-        description: First of the 65536 subordinate IDs of runner-podman.
+        description: First subordinate ID of instance 1's runner user; each instance has its own 65536, given to those that run Podman.
       github_runner_podman_memory_max:
         type: str
-        default: 5G
-        description: Memory of the instance podman, its job and all its containers together, as systemd's MemoryMax.
-      github_runner_podman_store_max_gb:
-        type: int
-        default: 4
-        description: Size, in GiB, over which the images kept between jobs are all removed.
-      github_runner_podman_store_max_days:
-        type: int
-        default: 7
-        description: Age, in days, at which the images kept between jobs are all removed.
+        default: 3G
+        description: Memory of all the containers and builds of one instance together, as systemd's MemoryMax. The job itself has no limit.
       github_runner_hosts:
         type: list
         elements: dict

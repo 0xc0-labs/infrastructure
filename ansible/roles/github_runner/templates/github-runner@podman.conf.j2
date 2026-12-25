@@ -1,27 +1,14 @@
 # {{ ansible_managed }}
-# What instance podman changes of github-runner@.service (README.md, Podman).
+# What an instance whose jobs can run Podman changes of github-runner@.service
+# (README.md, Podman).
 [Service]
-# With the user manager its containers run under: one limit for both.
-Slice=user-{{ github_runner_podman_uid }}.slice
-# Off only for github-runner-podman-listen, which turns it on for good before it
-# starts the listener: no job runs without it.
+# For github-runner-podman-namespace alone: github-runner-podman-listen gives
+# new privileges up for good before the listener starts, so no job has them.
 NoNewPrivileges=no
-PrivateIPC=yes
-Environment=XDG_RUNTIME_DIR=/run/user/{{ github_runner_podman_uid }}
-StateDirectory=github-runner-podman
-ReadWritePaths=-/run/user/{{ github_runner_podman_uid }}
-# Its jobs build with Podman.
-SupplementaryGroups=
-UnsetEnvironment=BUILDKIT_HOST
-# The unit's own lists, without BuildKit and with a reset that also ends the
-# containers and cleans their storage.
-ExecStartPre=
-ExecStartPre=+/usr/local/libexec/github-runner-prune %i {{ github_runner_version }}
-ExecStartPre=+/usr/local/libexec/github-runner-podman-reset
-ExecStartPre=+/usr/local/libexec/github-runner-space %i
-ExecStartPre=+/usr/bin/systemctl start user@{{ github_runner_podman_uid }}.service
-ExecStartPre=+/usr/local/libexec/github-runner-jit %i
 ExecStart=
 ExecStart=/usr/local/libexec/github-runner-podman-listen %i
-ExecStopPost=
-ExecStopPost=+/usr/local/libexec/github-runner-podman-reset
+ReadWritePaths=-/run/user
+# RemoveIPC= looks for what the user owns, and a job can leave something of its
+# subordinate IDs: with these, all of it goes with the unit.
+PrivateIPC=yes
+TemporaryFileSystem=/dev/shm:mode=1777,nosuid

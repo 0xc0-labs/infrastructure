@@ -30,20 +30,15 @@ github_runner_labels: ["0xc0"]
 github_runner_build_label: build
 github_runner_build_instances: [1]
 
-# One more instance, `podman`, whose jobs run rootless Podman (README.md, Podman).
-github_runner_podman: false
-# Created by .github, open to one repository: never the group of the others.
-github_runner_podman_group: "0xc0-podman"
-github_runner_podman_labels: [podman]
-# Fixed: its user manager, slice and runtime directory are named after it. From
-# 1000 on, journald keeps the user's own log, which it can read.
-github_runner_podman_uid: 1900
-# Clear of the BuildKit users' ranges.
+# The instances whose jobs can also run rootless Podman, which carry this label
+# besides (README.md, Podman). Empty: none, and the one that had it loses it.
+github_runner_podman_label: podman
+github_runner_podman_instances: []
+# Instance N's runner user maps the 65536 IDs from start + (N - 1) * 65536,
+# clear of the BuildKit users' ranges.
 github_runner_podman_subid_start: 1100000000
-# The job and all its containers together.
-github_runner_podman_memory_max: 5G
-github_runner_podman_store_max_gb: 4
-github_runner_podman_store_max_days: 7
+# All the containers of one instance together, and not its job.
+github_runner_podman_memory_max: 3G
 
 github_runner_hosts: []
 

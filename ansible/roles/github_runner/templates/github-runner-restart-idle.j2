@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 # {{ ansible_managed }}
-# Restarts every runner instance that is not running a job, or only instance $1,
-# so it starts again on the new config. A busy one is left alone: it is
-# ephemeral, and when its job ends systemd starts it again (Restart=always), on
-# the new config too.
+# Restarts every runner instance that is not running a job, so it starts again
+# on the new config. A busy one is left alone: it is ephemeral, and when its
+# job ends systemd starts it again (Restart=always), on the new config too.
 # That busy one may be running the very job that changed the config.
 set -euo pipefail
-systemctl list-units --plain --no-legend --all "github-runner@${1:-*}.service" | awk '{print $1}' |
+systemctl list-units --plain --no-legend --all 'github-runner@*.service' | awk '{print $1}' |
   while read -r unit; do
     instance="${unit#github-runner@}"
     instance="${instance%.service}"

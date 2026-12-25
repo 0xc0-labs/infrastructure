@@ -1,8 +1,0 @@
-# The units instance podman changes, and the template of each change.
-github_runner_podman_dropins:
-  - unit: github-runner@podman.service
-    template: github-runner@podman.conf.j2
-  - unit: "user@{{ github_runner_podman_uid }}.service"
-    template: user@podman.conf.j2
-  - unit: "user-{{ github_runner_podman_uid }}.slice"
-    template: user-podman.slice.conf.j2
