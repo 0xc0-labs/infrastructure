@@ -1,7 +1,7 @@
 # One more instance, whose jobs run rootless Podman. Why each thing: README.md,
 # Podman. Nothing here touches the other instances.
 
-# No recommended packages: they bring setuid programs and a second builder.
+# No recommended packages: nothing here uses Buildah or CRIU.
 - name: Install rootless Podman
   ansible.builtin.apt:
     name: [podman, crun, passt, aardvark-dns, dbus-user-session, uidmap]

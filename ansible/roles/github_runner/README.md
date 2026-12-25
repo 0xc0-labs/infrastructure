@@ -335,8 +335,9 @@ register it anywhere else, and the unit tries again every ten seconds.
 | `ProtectProc=invisible`, which hides the process 1 that Podman looks at to choose who makes the cgroups | To be told | `cgroup_manager = "systemd"` in `/etc/containers/containers.conf` |
 
 Debian 13's kernel needs nothing more: it allows user namespaces and has
-`overlay` in them already (Rootless, above). Podman is installed without its
-recommended packages, which bring setuid programs.
+`overlay` in them already (Rootless, below). Podman is installed without its
+recommended packages, such as Buildah and CRIU, which nothing here uses. None of
+the installed ones brings a setuid program.
 
 ### Between two jobs
 
@@ -361,7 +362,7 @@ With `github_runner_podman_store_max_gb: 0` nothing stays, and every job
 downloads and builds its images again.
 
 What a build or a container reaches is what its job reaches: Podman does not
-have the closed network of BuildKit (Rootless, above).
+have the closed network of BuildKit (Rootless, below).
 
 ### To check it, and to take it away
 
