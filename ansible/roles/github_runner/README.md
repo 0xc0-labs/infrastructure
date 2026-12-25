@@ -91,7 +91,8 @@ limit, there as anywhere: one that builds with Rust, Node or BuildKit has what i
 had. Measured off the VM on 2026-12-25, the heaviest of the tests that Podman is
 here for took 1.2 GiB for the job and 0.2 for its containers, besides cached
 files. Two of those with their containers at the limit, and two image builds at
-their peak, are 11.4 GB of the 12.
+their peak, are 11.4 GB of the 12, before what the system uses: at that moment
+the swap takes the rest.
 
 To check it, after the run: `swapon --show` lists `/swapfile` at 4G, and
 `sysctl vm.overcommit_memory vm.swappiness` prints 1 and 10.
@@ -132,9 +133,10 @@ Podman narrows that on a VM that has it (infrastructure#377). The heaviest of th
 tests it is here for filled 7.2 GB, off the VM on 2026-12-25: 2.6 of images, and
 the rest tools, code and what they build. Two of those at once with two image
 builds, on top of the baseline, are about 29 GB of the 31 that can be used. They
-fit, and the floor below holds the next runner back until one ends. So two
-instances of a VM have Podman, and not three; and they are not those of `build`,
-so that neither kind of job waits for the other.
+fit, with little to spare: a job that builds an image and Rust too took 3.7 GB
+there, and two of those instead leave almost nothing. A full disk fails the four
+jobs of the VM, so two of its instances have Podman, and not three. They are not
+those of `build`, so that neither kind of job waits for the other.
 
 What a job leaves behind is emptied before and after it: the state directory,
 which holds `_work`, `_diag` and the tool cache, and the home, which holds the
@@ -157,7 +159,8 @@ The floor is 6 GiB because a job that starts must fit above it: a build peaks
 at about 2.5 GB and a Rust check takes 1.6 GB, so 6 GiB holds either with
 room. It is far under the 13 GB the worst case leaves, so a healthy mix of jobs
 never trips it; only something eating the disk does (a leak, or full debug
-information back in a check). The unit then retries every ten seconds, so a
+information back in a check). On a VM with Podman a healthy mix can: the next
+runner waits until a job ends. The unit then retries every ten seconds, so a
 full VM takes no job, and the other VM's runners do, until the space is back.
 The check reads the whole VM, so it also guards the instances the other jobs
 run on. To check it, after the run: `systemctl cat github-runner@1` lists
