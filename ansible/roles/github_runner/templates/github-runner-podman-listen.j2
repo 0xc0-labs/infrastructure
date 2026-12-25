@@ -5,7 +5,8 @@
 # Podman needs newuidmap, which is setuid, only to make its user namespace. A
 # process of its own keeps that namespace, and every later podman joins it. So
 # it is made here, before any job, and from then on nothing the runner starts
-# can gain a privilege (README.md, Podman).
+# can gain a privilege (README.md, Podman). With a storage of its own, empty: the
+# real one holds what earlier jobs wrote, and is not read before that.
 set -euo pipefail
-podman unshare true
+podman --root "$XDG_RUNTIME_DIR/no-images" --storage-driver vfs unshare true
 exec setpriv --no-new-privs /usr/local/libexec/github-runner-listen "$1"

@@ -30,8 +30,9 @@ as_user() {
 
 # Podman's own records go first, with its volumes, networks and secrets, so that
 # to it every container left in the storage is nobody's, a build's too. Then
-# those go, and the images that no name and no other image needs. A job wrote
-# what podman reads here, so it reads it with nothing to gain, as a job does.
+# those go, and the images that no name and no other image needs. Jobs wrote
+# what podman reads here, so it reads it as a job does, with no privilege to
+# gain (github-runner-podman-listen).
 # shellcheck disable=SC2086
 keep_layers() {
   local left
@@ -39,7 +40,7 @@ keep_layers() {
   [ -d "$store/storage" ] || return 0
   find "$store/storage" -mindepth 1 -maxdepth 1 ! -name 'overlay*' -exec rm -rf -- {} + &&
     systemctl start "$manager" &&
-    as_user podman unshare true &&
+    as_user podman --root "/run/user/$uid/no-images" --storage-driver vfs unshare true &&
     left=$(as_user setpriv --no-new-privs podman ps --all --external --quiet --no-trunc) &&
     { [ -z "$left" ] || as_user setpriv --no-new-privs podman rm --force --time 0 $left >/dev/null; } &&
     as_user setpriv --no-new-privs podman image prune --force >/dev/null
