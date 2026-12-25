@@ -11,6 +11,9 @@ set -euo pipefail
 instance="$1"
 # shellcheck disable=SC1091
 . /etc/github-runner/app.env
+# An instance with a group and labels of its own (README.md, Podman).
+# shellcheck disable=SC1090
+[ ! -f "/etc/github-runner/$instance.env" ] || . "/etc/github-runner/$instance.env"
 secret_id=/etc/github-runner/approle-secret-id
 api=https://api.github.com
 
@@ -69,9 +72,9 @@ gh_api GET "/orgs/$GITHUB_ORG/actions/runner-groups/$group_id/runners?per_page=1
 
 body=$(jq -n --arg name "$(hostname)-$instance-$now" --argjson group "$group_id" \
   --argjson labels "$GITHUB_RUNNER_LABELS" --arg build_label "$GITHUB_RUNNER_BUILD_LABEL" \
-  --argjson build_instances "$GITHUB_RUNNER_BUILD_INSTANCES" --argjson instance "$instance" \
+  --argjson build_instances "$GITHUB_RUNNER_BUILD_INSTANCES" --arg instance "$instance" \
   '{name: $name, runner_group_id: $group,
-    labels: ($labels + (if ($build_instances | index($instance)) != null then [$build_label] else [] end)),
+    labels: ($labels + (if ($build_instances | map(tostring) | index($instance)) != null then [$build_label] else [] end)),
     work_folder: "_work"}')
 config=$(gh_api POST "/orgs/$GITHUB_ORG/actions/runners/generate-jitconfig" "$token" -d "$body" |
   jq -r .encoded_jit_config)

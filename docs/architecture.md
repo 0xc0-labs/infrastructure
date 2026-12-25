@@ -387,6 +387,11 @@ stopped after it with everything it built, and reached on a Unix socket alone.
 Nothing a job builds or caches outlives it, or reaches the other runner
 ([`github_runner`](../ansible/roles/github_runner/README.md)).
 
+`vm-ci-02` has a fifth runner, `podman`, for the jobs of one private repo whose
+tests start containers: rootless Podman, a user, a limit of memory and a runner
+group of its own (`0xc0-podman`). The images it downloads and builds stay for
+that repo's next job, within a size and an age (the role's README, Podman).
+
 ## Secrets
 
 ```mermaid

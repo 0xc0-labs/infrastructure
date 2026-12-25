@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+# Starts instance $1's listener, as its user, where a job can run Podman.
+#
+# Podman needs newuidmap, which is setuid, only to make its user namespace. A
+# process of its own keeps that namespace, and every later podman joins it. So
+# it is made here, before any job, and from then on nothing the runner starts
+# can gain a privilege (README.md, Podman).
+set -euo pipefail
+podman unshare true
+exec setpriv --no-new-privs /usr/local/libexec/github-runner-listen "$1"

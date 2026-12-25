@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+# The user manager of runner-podman starts each container's cgroup. A job can also
+# ask it to start any process, so it has what the runner's unit has: the job
+# leaves none of it behind that way.
+[Service]
+NoNewPrivileges=yes
+PrivateIPC=yes
+PrivateTmp=yes
+ProtectProc=invisible
+ProtectSystem=strict
+ReadWritePaths=-/run/user/%i -/home/runner-podman -/var/lib/github-runner/podman -/var/lib/github-runner-podman

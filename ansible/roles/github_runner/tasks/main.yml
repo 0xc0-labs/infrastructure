@@ -6,3 +6,11 @@
 
 - name: Configure the VM's memory
   ansible.builtin.import_tasks: memory.yml
+
+- name: Configure the Podman instance
+  ansible.builtin.include_tasks: podman.yml
+  when: github_runner_podman
+
+- name: Take the Podman instance away
+  ansible.builtin.include_tasks: podman_absent.yml
+  when: not github_runner_podman
