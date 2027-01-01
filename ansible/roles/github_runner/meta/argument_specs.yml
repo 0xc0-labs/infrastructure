@@ -58,7 +58,7 @@ argument_specs:
         description: Transit key holding the App's private key.
       github_runner_version:
         type: str
-        default: "2.338.0"
+        default: "2.339.1"
         description: Runner release to install.
       github_runner_tarball_sha256:
         type: str
@@ -159,7 +159,7 @@ argument_specs:
     options:
       github_runner_version:
         type: str
-        default: "2.338.0"
+        default: "2.339.1"
         description: Runner release to install.
       github_runner_tarball_sha256:
         type: str
