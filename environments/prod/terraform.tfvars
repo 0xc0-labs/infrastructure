@@ -391,13 +391,29 @@ mail_domains = {
       aspf  = "s"
       rua   = "dmarc@0xc0.cc"
     }
-    # artistlabco.com's reports come to this mailbox too (#240).
-    report_domains = ["artistlabco.com"]
+    report_domains = ["artistlabco.com", "matchmark.dev"]
   }
   "artistlabco.com" = {
     dkim = {
       selector = "resend"
       value    = "p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDNigNzM6RFFi4DObgBqvJOKB4MixEB0NDVQCTDFm8iRxJQE7xT5rGgI1paIIZDpCoAa5bniamzOxCG5A0bY7eVsrZ5iv9uxM/qfSWniTpyrOimJQcnGIphypWbh/TlhSUHFNagvgASjIxzkfJ4EqgkRa12CfzCpQDXgA4yndmyYQIDAQAB"
+    }
+    sending_records = [
+      { name = "rsend", type = "CNAME", content = "rsend-euw1.forge.rmta.net" },
+      { name = "send", type = "CNAME", content = "send.forge.rmta.net" },
+    ]
+    dmarc = {
+      p     = "reject"
+      sp    = "reject"
+      adkim = "s"
+      aspf  = "s"
+      rua   = "dmarc@0xc0.cc"
+    }
+  }
+  "matchmark.dev" = {
+    dkim = {
+      selector = "resend"
+      value    = "p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDDBd0WQ/3N0+6L5Q4fkOwM9byYfCxhP1lXwhOeisVRq2qNSx/iJHHgnQmdcQRJoXI2YttYleSlvnDhnK1D8DF7u7Q7XUGZ/HTQ73gDI90vDCXUxLapRc5mq3MfkQxx34B88ZlVV0YUe49OAQ5pNeAJc6n0NYQLz4o/Mm8U7+qx7wIDAQAB"
     }
     sending_records = [
       { name = "rsend", type = "CNAME", content = "rsend-euw1.forge.rmta.net" },
